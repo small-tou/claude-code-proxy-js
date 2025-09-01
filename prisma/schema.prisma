@@ -1,0 +1,49 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = "file:./dev.db"
+}
+
+model Configuration {
+  id        String   @id @default(cuid())
+  name      String   @unique
+  value     String
+  type      String   // 'string', 'number', 'boolean', 'json'
+  category  String   // 'api', 'server', 'model', 'provider'
+  description String?
+  isRequired Boolean @default(false)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@map("configurations")
+}
+
+model ApiKey {
+  id        String   @id @default(cuid())
+  provider  String   @unique // 'anthropic', 'openai', 'gemini'
+  apiKey    String
+  baseUrl   String?
+  isActive  Boolean  @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@map("api_keys")
+}
+
+model ModelMapping {
+  id          String   @id @default(cuid())
+  claudeModel String   @unique // 'claude-3-haiku', 'claude-3-sonnet', etc.
+  targetModel String   // 'gpt-4o', 'gemini-2.5-pro', etc.
+  provider    String   // 'openai', 'google', 'anthropic'
+  isActive    Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@map("model_mappings")
+}
