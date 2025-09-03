@@ -27,14 +27,51 @@ export interface ModelMappingValue {
 }
 
 export class ConfigManager {
+  private static toConfigValue(record: any): ConfigValue {
+    const allowedTypes = ['string', 'number', 'boolean', 'json'] as const;
+    const allowedCategories = ['api', 'server', 'model', 'provider'] as const;
+
+    const safeType = allowedTypes.includes(record.type)
+      ? (record.type as ConfigValue['type'])
+      : 'string';
+
+    const safeCategory = allowedCategories.includes(record.category)
+      ? (record.category as ConfigValue['category'])
+      : 'server';
+
+    return {
+      id: record.id,
+      name: record.name,
+      value: record.value,
+      type: safeType,
+      category: safeCategory,
+      description: record.description ?? undefined,
+      isRequired: record.isRequired,
+    };
+  }
+
+  private static toApiKeyValue(record: any): ApiKeyValue {
+    return {
+      id: record.id,
+      provider: record.provider,
+      apiKey: record.apiKey,
+      // Prisma may return null for nullable columns; conform to ApiKeyValue by using undefined
+      baseUrl: record.baseUrl ?? undefined,
+      isActive: record.isActive,
+    };
+  }
+
   static async getConfig(name: string): Promise<ConfigValue | null> {
-    return await prisma.configuration.findUnique({ where: { name } });
+    const record = await prisma.configuration.findUnique({ where: { name } });
+    if (!record) return null;
+    return this.toConfigValue(record);
   }
 
   static async getAllConfigs(): Promise<ConfigValue[]> {
-    return await prisma.configuration.findMany({
+    const records = await prisma.configuration.findMany({
       orderBy: [{ category: 'asc' }, { name: 'asc' }],
     });
+    return records.map(this.toConfigValue);
   }
 
   static async setConfig(
@@ -45,11 +82,12 @@ export class ConfigManager {
     description?: string,
     isRequired: boolean = false
   ): Promise<ConfigValue> {
-    return await prisma.configuration.upsert({
+    const record = await prisma.configuration.upsert({
       where: { name },
       update: { value, type, category, description, isRequired },
       create: { name, value, type, category, description, isRequired },
     });
+    return this.toConfigValue(record);
   }
 
   static async deleteConfig(name: string): Promise<void> {
@@ -57,11 +95,13 @@ export class ConfigManager {
   }
 
   static async getApiKeys(): Promise<ApiKeyValue[]> {
-    return await prisma.apiKey.findMany({ where: { isActive: true } });
+    const records = await prisma.apiKey.findMany({ where: { isActive: true } });
+    return records.map(this.toApiKeyValue);
   }
 
   static async getApiKey(provider: string): Promise<ApiKeyValue | null> {
-    return await prisma.apiKey.findUnique({ where: { provider } });
+    const record = await prisma.apiKey.findUnique({ where: { provider } });
+    return record ? this.toApiKeyValue(record) : null;
   }
 
   static async setApiKey(
@@ -69,11 +109,12 @@ export class ConfigManager {
     apiKey: string,
     baseUrl?: string
   ): Promise<ApiKeyValue> {
-    return await prisma.apiKey.upsert({
+    const record = await prisma.apiKey.upsert({
       where: { provider },
       update: { apiKey, baseUrl, isActive: true },
       create: { provider, apiKey, baseUrl, isActive: true },
     });
+    return this.toApiKeyValue(record);
   }
 
   static async deleteApiKey(provider: string): Promise<void> {
